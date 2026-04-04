@@ -38,3 +38,5 @@ __pycache__/
 venv/
 .env
 *.egg-info/
+*.db
+*.sqlite3

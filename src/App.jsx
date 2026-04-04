@@ -122,7 +122,7 @@ const I = ({ n, size=18, c="currentColor" }) => ({
   download:   <svg width={size} height={size} fill="none" stroke={c} viewBox="0 0 24 24" strokeWidth={2}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>,
   star:       <svg width={size} height={size} fill={c} stroke={c} viewBox="0 0 24 24" strokeWidth={1.5}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
   info:       <svg width={size} height={size} fill="none" stroke={c} viewBox="0 0 24 24" strokeWidth={2}><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>,
-}[n] || null;
+})[n] || null;
 
 // ══════════════════════════════════════════════════════════════
 //  REUSABLE COMPONENTS
@@ -199,11 +199,17 @@ function LoginPage({ onLogin }) {
 
   const handle = () => {
     setLoading(true);
-    setTimeout(()=>{
-      const u = USERS.find(u=>u.email===email&&u.password===pass);
-      if(u) onLogin(u); else setErr("Invalid credentials. Check demo credentials below.");
+    fetch('/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass })
+    }).then(r=>r.json()).then(data=>{
+      if(data.success) onLogin({ ...data.user, role: data.user.is_admin ? "admin" : "employee", empId: data.user.id });
+      else setErr(data.error);
       setLoading(false);
-    },700);
+    }).catch(e=>{
+      setErr("Failed to connect to backend");
+      setLoading(false);
+    });
   };
 
   return (
@@ -1367,13 +1373,30 @@ function SettingsModule({ user, employees, setEmployees }) {
 export default function App() {
   const [user,setUser]           = useState(null);
   const [page,setPage]           = useState("dashboard");
-  const [employees,setEmployees] = useState(INIT_EMPLOYEES);
-  const [departments,setDepts]   = useState(INIT_DEPARTMENTS);
-  const [attendance,setAtten]    = useState(INIT_ATTENDANCE);
-  const [projects,setProjects]   = useState(INIT_PROJECTS);
-  const [leaves,setLeaves]       = useState(INIT_LEAVES);
+  const [employees,setEmployees] = useState([]);
+  const [departments,setDepts]   = useState([]);
+  const [attendance,setAtten]    = useState([]);
+  const [projects,setProjects]   = useState([]);
+  const [leaves,setLeaves]       = useState([]);
   const [notifs,setNotifs]       = useState(INIT_NOTIFICATIONS);
   const [showNotifs,setShowNotifs]=useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    Promise.all([
+      fetch('/api/employees').then(r=>r.json()).then(d=>d.map(e=>({...e, deptId: e.dept_id, joinDate: e.join_date}))),
+      fetch('/api/departments').then(r=>r.json()),
+      fetch(`/api/attendance?date=${today}`).then(r=>r.json()).then(d=>d.map(a=>({...a, employeeId: a.employee_id}))),
+      fetch('/api/projects').then(r=>r.json()).then(d=>d.map(p=>({...p, deptId: p.dept_id}))),
+      fetch('/api/leaves').then(r=>r.json()).then(d=>d.map(l=>({...l, employeeId: l.employee_id, type: l.leave_type, from: l.from_date, to: l.to_date, appliedOn: l.applied_on})))
+    ]).then(([emp, dep, att, proj, lev]) => {
+      setEmployees(emp);
+      setDepts(dep);
+      setAtten(att);
+      setProjects(proj);
+      setLeaves(lev);
+    }).catch(err => console.error("Data load error", err));
+  }, [user]);
 
   if(!user) return <LoginPage onLogin={u=>{setUser(u);setPage("dashboard");}}/>;
 

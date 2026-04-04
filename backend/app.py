@@ -10,13 +10,15 @@ from flask_sqlalchemy import SQLAlchemy
 from functools import wraps
 import os
 import hashlib
+from datetime import date
 
 app = Flask(__name__)
 CORS(app, supports_credentials=True)
 
 # ── Configuration ──────────────────────────────────────────────
 app.config['SECRET_KEY'] = 'ecms-secret-key-2025'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:password@localhost/ecms_db'
+basedir = os.path.abspath(os.path.dirname(__file__))
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'ecms.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SESSION_TYPE'] = 'filesystem'
 
@@ -32,7 +34,7 @@ class Department(db.Model):
     id            = db.Column(db.Integer, primary_key=True, autoincrement=True)
     name          = db.Column(db.String(100), nullable=False, unique=True)
     head          = db.Column(db.String(100))
-    budget        = db.Column(db.Decimal(12, 2), default=0)
+    budget        = db.Column(db.Numeric(12, 2), default=0)
     created_at    = db.Column(db.DateTime, server_default=db.func.now())
     employees     = db.relationship('Employee', backref='department', lazy=True)
 
@@ -54,7 +56,7 @@ class Employee(db.Model):
     phone       = db.Column(db.String(20))
     password    = db.Column(db.String(255), nullable=False)
     dept_id     = db.Column(db.Integer, db.ForeignKey('departments.id'), nullable=False)
-    salary      = db.Column(db.Decimal(12, 2), nullable=False, default=0)
+    salary      = db.Column(db.Numeric(12, 2), nullable=False, default=0)
     role        = db.Column(db.String(100))
     join_date   = db.Column(db.Date)
     status      = db.Column(db.Enum('Active', 'Inactive', 'On Leave'), default='Active')
@@ -153,15 +155,15 @@ class Salary(db.Model):
     id          = db.Column(db.Integer, primary_key=True, autoincrement=True)
     employee_id = db.Column(db.Integer, db.ForeignKey('employees.id'), nullable=False)
     month       = db.Column(db.String(7), nullable=False)   # e.g. "2025-07"
-    basic       = db.Column(db.Decimal(12, 2))
-    hra         = db.Column(db.Decimal(12, 2))
-    da          = db.Column(db.Decimal(12, 2))
-    ta          = db.Column(db.Decimal(12, 2))
-    pf          = db.Column(db.Decimal(12, 2))
-    esi         = db.Column(db.Decimal(12, 2))
-    tax         = db.Column(db.Decimal(12, 2))
-    deduction   = db.Column(db.Decimal(12, 2))
-    net_salary  = db.Column(db.Decimal(12, 2))
+    basic       = db.Column(db.Numeric(12, 2))
+    hra         = db.Column(db.Numeric(12, 2))
+    da          = db.Column(db.Numeric(12, 2))
+    ta          = db.Column(db.Numeric(12, 2))
+    pf          = db.Column(db.Numeric(12, 2))
+    esi         = db.Column(db.Numeric(12, 2))
+    tax         = db.Column(db.Numeric(12, 2))
+    deduction   = db.Column(db.Numeric(12, 2))
+    net_salary  = db.Column(db.Numeric(12, 2))
     generated_on= db.Column(db.DateTime, server_default=db.func.now())
     __table_args__ = (db.UniqueConstraint('employee_id', 'month', name='unique_sal'),)
 
@@ -614,8 +616,42 @@ def server_error(e):
 #  ENTRY POINT
 # ══════════════════════════════════════════════════════════════
 
+def seed_database():
+    if Department.query.count() > 0:
+        return
+    print("🌱 Seeding database with sample data...")
+    # Departments
+    d1 = Department(name='Engineering', head='Arjun Sharma', budget=500000.00)
+    d2 = Department(name='Human Resources', head='Priya Nair', budget=200000.00)
+    d3 = Department(name='Finance', head='Karthik Raj', budget=300000.00)
+    d4 = Department(name='Marketing', head='Sneha Patel', budget=250000.00)
+    db.session.add_all([d1, d2, d3, d4])
+    db.session.commit()
+
+    # Admin
+    admin = Employee(name='Admin User', email='admin@ecms.com', phone='9000000000', password=hash_password('admin123'), dept_id=d1.id, salary=100000.00, role='System Administrator', join_date=date.fromisoformat('2020-01-01'), status='Active', is_admin=True)
+    db.session.add(admin)
+
+    # Employees
+    e1 = Employee(name='Arjun Sharma', email='arjun@ecms.com', phone='9876543210', password=hash_password('emp123'), dept_id=d1.id, salary=85000.00, role='Senior Developer', join_date=date.fromisoformat('2022-01-15'), status='Active', is_admin=False)
+    e2 = Employee(name='Priya Nair', email='priya@ecms.com', phone='9876543211', password=hash_password('emp123'), dept_id=d2.id, salary=75000.00, role='HR Manager', join_date=date.fromisoformat('2021-06-01'), status='Active', is_admin=False)
+    e3 = Employee(name='Karthik Raj', email='karthik@ecms.com', phone='9876543212', password=hash_password('emp123'), dept_id=d3.id, salary=90000.00, role='Finance Lead', join_date=date.fromisoformat('2020-03-10'), status='Active', is_admin=False)
+    e4 = Employee(name='Sneha Patel', email='sneha@ecms.com', phone='9876543213', password=hash_password('emp123'), dept_id=d4.id, salary=70000.00, role='Marketing Head', join_date=date.fromisoformat('2022-09-20'), status='Active', is_admin=False)
+    e5 = Employee(name='Rohit Kumar', email='rohit@ecms.com', phone='9876543214', password=hash_password('emp123'), dept_id=d1.id, salary=65000.00, role='Frontend Developer', join_date=date.fromisoformat('2023-02-14'), status='Active', is_admin=False)
+    e6 = Employee(name='Divya Menon', email='divya@ecms.com', phone='9876543215', password=hash_password('emp123'), dept_id=d1.id, salary=68000.00, role='Backend Developer', join_date=date.fromisoformat('2023-05-01'), status='Active', is_admin=False)
+    db.session.add_all([e1, e2, e3, e4, e5, e6])
+    db.session.commit()
+
+    # Projects
+    p1 = Project(name='ECMS v2.0', dept_id=d1.id, lead='Arjun Sharma', deadline=date.fromisoformat('2025-12-31'), status='In Progress', progress=65, description='')
+    p2 = Project(name='HR Portal Revamp', dept_id=d2.id, lead='Priya Nair', deadline=date.fromisoformat('2025-09-30'), status='Planning', progress=20, description='')
+    db.session.add_all([p1, p2])
+    db.session.commit()
+    print("✅  Seed data completely inserted.")
+
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()         # Creates all tables if they don't exist
         print("✅  ECMS database tables created.")
+        seed_database()
     app.run(debug=True, host='0.0.0.0', port=5000)
