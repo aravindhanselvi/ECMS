@@ -199,7 +199,8 @@ function LoginPage({ onLogin }) {
 
   const handle = () => {
     setLoading(true);
-    fetch('/api/auth/login', {
+    const API_URL = import.meta.env.VITE_API_URL || "";
+    fetch(`${API_URL}/api/auth/login`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password: pass })
     }).then(r=>r.json()).then(data=>{
@@ -1383,12 +1384,13 @@ export default function App() {
 
   useEffect(() => {
     if (!user) return;
+    const API_URL = import.meta.env.VITE_API_URL || "";
     Promise.all([
-      fetch('/api/employees').then(r=>r.json()).then(d=>d.map(e=>({...e, deptId: e.dept_id, joinDate: e.join_date}))),
-      fetch('/api/departments').then(r=>r.json()),
-      fetch(`/api/attendance?date=${today}`).then(r=>r.json()).then(d=>d.map(a=>({...a, employeeId: a.employee_id}))),
-      fetch('/api/projects').then(r=>r.json()).then(d=>d.map(p=>({...p, deptId: p.dept_id}))),
-      fetch('/api/leaves').then(r=>r.json()).then(d=>d.map(l=>({...l, employeeId: l.employee_id, type: l.leave_type, from: l.from_date, to: l.to_date, appliedOn: l.applied_on})))
+      fetch(`${API_URL}/api/employees`).then(r=>r.json()).then(d=>d.map(e=>({...e, deptId: e.dept_id, joinDate: e.join_date}))),
+      fetch(`${API_URL}/api/departments`).then(r=>r.json()),
+      fetch(`${API_URL}/api/attendance?date=${today}`).then(r=>r.json()).then(d=>d.map(a=>({...a, employeeId: a.employee_id}))),
+      fetch(`${API_URL}/api/projects`).then(r=>r.json()).then(d=>d.map(p=>({...p, deptId: p.dept_id}))),
+      fetch(`${API_URL}/api/leaves`).then(r=>r.json()).then(d=>d.map(l=>({...l, employeeId: l.employee_id, type: l.leave_type, from: l.from_date, to: l.to_date, appliedOn: l.applied_on})))
     ]).then(([emp, dep, att, proj, lev]) => {
       setEmployees(emp);
       setDepts(dep);
